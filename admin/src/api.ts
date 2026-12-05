@@ -1,11 +1,6 @@
-import {
-  REGIONAL_DEVELOPMENT_ACTION_TERMS,
-  REGIONAL_EXCLUDED_TERMS,
-  REGIONAL_INFRASTRUCTURE_TERMS,
-  REGIONAL_PROPERTY_TERMS,
-} from "../../src/regional";
 import { publisherNameForCity } from "../../src/cities";
 import { duplicateLoserCodes } from "../../src/deduplication";
+import { isRelevant } from "../../src/relevance";
 
 export type NewsItem = {
   id: string;
@@ -236,29 +231,12 @@ export async function listNews(filters: NewsFilters): Promise<PageResult> {
     const existing = unique.get(key);
     if (!existing || preferItem(item, existing)) unique.set(key, item);
   });
-  const hasExcludedContent = (value: string): boolean =>
-    [...ADMIN_EXCLUDED_TERMS, ...REGIONAL_EXCLUDED_TERMS].some((term) => {
-      if (/[^\x00-\x7F]/.test(term)) {
-        const compactValue = value.replace(/[^\p{L}\p{N}\p{M}]+/gu, "");
-        const compactTerm = term.toLocaleLowerCase("en-IN").replace(/[^\p{L}\p{N}\p{M}]+/gu, "");
-        return compactValue.includes(compactTerm);
-      }
-      const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      return new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?:$|[^\\p{L}\\p{N}])`, "iu").test(value);
-    });
   const uniqueItems = [...unique.values()];
   const semanticDuplicateCodes = duplicateLoserCodes(uniqueItems);
   const filtered = uniqueItems.filter((item) => {
     if (semanticDuplicateCodes.has(item.code)) return false;
-    const searchable = `${item.title} ${item.description}`.toLowerCase();
-    if (hasExcludedContent(searchable)) return false;
-    const isPropertyNews = [...ADMIN_PROPERTY_TERMS, ...REGIONAL_PROPERTY_TERMS]
-      .some((term) => searchable.includes(term));
-    const isDevelopmentNews = [...ADMIN_INFRASTRUCTURE_TERMS, ...REGIONAL_INFRASTRUCTURE_TERMS]
-      .some((term) => searchable.includes(term))
-      && [...ADMIN_DEVELOPMENT_ACTION_TERMS, ...REGIONAL_DEVELOPMENT_ACTION_TERMS]
-        .some((term) => searchable.includes(term));
-    if (!isPropertyNews && !isDevelopmentNews) return false;
+    const searchable = `${item.title} ${item.description}`;
+    if (!isRelevant(searchable)) return false;
     if (sourceName && item.sourceName !== sourceName) return false;
     if (isActive !== undefined && item.isActive !== isActive) return false;
     const dateKey = publishedDateKey(item.publishedAt);

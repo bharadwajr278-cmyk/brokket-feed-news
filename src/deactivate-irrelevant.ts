@@ -74,7 +74,8 @@ console.log(JSON.stringify({
   dryRun,
   activeIrrelevant: activeIrrelevant.length,
   deactivated,
-  items: activeIrrelevant.map(({ code, title, cityCode }) => ({ code, title, cityCode })),
+  items: activeIrrelevant.slice(0, 100).map(({ code, title, cityCode }) => ({ code, title, cityCode })),
+  omittedItems: Math.max(0, activeIrrelevant.length - 100),
   failures,
 }, null, 2));
 

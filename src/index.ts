@@ -6,12 +6,10 @@ import {
   languageProfile,
   languageQuery,
   languagesForCity,
-  REGIONAL_DEVELOPMENT_ACTION_TERMS,
-  REGIONAL_EXCLUDED_TERMS,
-  REGIONAL_INFRASTRUCTURE_TERMS,
-  REGIONAL_PROPERTY_TERMS,
   type LanguageProfile,
 } from "./regional";
+import { hasExcludedContent, isRelevant } from "./relevance";
+export { hasExcludedContent, isRelevant } from "./relevance";
 
 type FeedItem = {
   title: string;
@@ -91,55 +89,6 @@ const ROTATING_BATCH_SIZE = 20;
 // Conservative local defaults; production limits are configured by GitHub Actions.
 const MAX_ITEMS_PER_RUN = 4;
 const MAX_ATTEMPTS_PER_RUN = 5;
-const PROPERTY_TERMS = [
-  "real estate", "property", "properties", "housing", "homebuyers", "homes", "flats",
-  "apartments", "rera", "redevelopment", "township", "project launch",
-  "land acquisition", "land parcel", "commercial lease", "office lease",
-  "possession", "handover", "project completion", "construction progress",
-  "building approval", "development agreement", "joint development", "developer",
-  "floor space index", "fsi", "reit", "residential", "commercial project", "commercial site",
-];
-const INFRASTRUCTURE_ASSET_TERMS = [
-  "metro", "ring road", "expressway", "highway", "airport", "connectivity",
-  "infrastructure", "road project", "road widening", "flyover", "railway",
-  "urban development", "industrial corridor", "sewer", "water supply", "master plan",
-];
-const DEVELOPMENT_ACTION_TERMS = [
-  "construct", "construction", "reconstruct", "redevelop", "development", "project",
-  "expand", "expansion", "widen", "widening", "upgrade", "modernisation", "modernization",
-  "build", "building", "built", "launch", "approve", "approval", "clearance",
-  "tender", "contract", "land acquisition", "foundation", "work begins", "work starts",
-  "commence", "commission", "inaugurat", "opening", "completion", "phase ii", "phase 2",
-  "new line", "new road", "new terminal", "new corridor", "new expressway", "new highway",
-  "tunnel", "station redevelopment", "repair", "revamp", "master plan",
-];
-const EXCLUDED_TERMS = [
-  "murder", "killed", "death", "dead body", "suicide", "crime", "arrested",
-  "rape", "assault", "astrology", "celebrity", "movie", "cricket",
-  "actor", "singer", "weather forecast", "rain alert", "horoscope",
-  "emergency landing", "flight delay", "crash", "accident", "smuggling",
-  "liquor", "monkey", "stunt", "book fair", "passenger robot",
-  "vehicle dispatch", "vehicle dispatches", "carmaker", "automobile sales",
-  "child safety", "pocso", "district jail", "prison inspection",
-  "salesforce", "artificial intelligence", "ai deployment", "insurance",
-  "insurer", "restaurant", "cafe", "food outlet", "dosa", "recipe",
-  "donor heart", "ambulance", "flight schedule", "weekly flight", "no-fly day",
-  "duty-free", "duty free", "digiyatra", "face recognition", "flight service",
-  "flight operations", "naming airport", "name warangal airport", "reflect heritage",
-  "ganeshotsav", "festival", "rains pound", "rainfall", "flood alert", "protesting",
-  "protest", "injured", "booked over", "collapse at", "electoral roll", "hearing dates",
-  "water samples", "theatre tax", "entertainment tax", "oil and gas", "gas discovery",
-  "bribery", "bribe", "cgst officer", "vending site", "vendor at", "ligo",
-  "credit rating", "ratings reaffirms", "appoints", "appointment", "chief business",
-  "chief executive", "battery-swapping", "battery swapping", "instamart",
-  "ed raid", "enforcement directorate", "pet dog", "dog bites", "police file fir",
-  "gangster", "henchman", "ethanol", "farm incomes",
-  "armed men", "loot", "robbery", "robbed", "break into", "broke into",
-  "tie him", "tied him", "court acquits", "cops", "narcotics", "drug smuggler", "drug trafficking",
-  "seized property", "property seized", "property seizure", "family property dispute",
-  "eviction of children", "evict children", "bars ews residents", "abduction", "snatching",
-  "stocks to watch", "stock market", "share price", "market outlook", "trading call",
-];
 const QUERY_TERMS = [
   '"real estate"', "property", "housing", "RERA", "homebuyers", "redevelopment",
   "township", '"land acquisition"', '"commercial lease"', "metro", '"ring road"',
@@ -230,27 +179,6 @@ function findUnambiguousCity(text: string): CityPattern | undefined {
     entry.patterns.some((pattern) => normalized.includes(` ${pattern} `)),
   );
   return matches.length === 1 ? matches[0] : undefined;
-}
-
-export function hasExcludedContent(text: string): boolean {
-  const value = text.toLocaleLowerCase("en-IN");
-  return [...EXCLUDED_TERMS, ...REGIONAL_EXCLUDED_TERMS].some((term) => {
-    if (/[^\x00-\x7F]/.test(term)) {
-      const compactValue = value.replace(/[^\p{L}\p{N}\p{M}]+/gu, "");
-      const compactTerm = term.toLocaleLowerCase("en-IN").replace(/[^\p{L}\p{N}\p{M}]+/gu, "");
-      return compactValue.includes(compactTerm);
-    }
-    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?:$|[^\\p{L}\\p{N}])`, "iu").test(value);
-  });
-}
-
-export function isRelevant(text: string): boolean {
-  const value = text.toLocaleLowerCase("en-IN");
-  if (hasExcludedContent(value)) return false;
-  if ([...PROPERTY_TERMS, ...REGIONAL_PROPERTY_TERMS].some((term) => value.includes(term))) return true;
-  return [...INFRASTRUCTURE_ASSET_TERMS, ...REGIONAL_INFRASTRUCTURE_TERMS].some((term) => value.includes(term))
-    && [...DEVELOPMENT_ACTION_TERMS, ...REGIONAL_DEVELOPMENT_ACTION_TERMS].some((term) => value.includes(term));
 }
 
 function normalizedTitle(value: string): string {
